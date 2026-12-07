@@ -128,7 +128,7 @@
     .scene-wrap {
       position: relative;
       display: grid;
-      grid-template-columns: minmax(0, 1.05fr) minmax(220px, .95fr);
+      grid-template-columns: minmax(220px, .9fr) minmax(0, 1.1fr);
       gap: 12px;
       min-height: 390px;
       flex: 1;
@@ -139,13 +139,15 @@
       background-size: 20px 20px;
     }
 
-    #springScene { display: block; grid-column: 2; grid-row: 1; width: min(100%, 360px); height: auto; overflow: visible; }
+    #springScene { display: block; grid-column: 2; grid-row: 1; width: min(100%, 420px); height: auto; overflow: visible; transform: translateY(-14px); }
 
     .energy-panel {
+      align-self: start;
       grid-column: 1;
       grid-row: 1;
       width: 100%;
       min-width: 0;
+      margin-top: 24px;
       border: 1px solid #e2eaec;
       border-radius: 16px;
       padding: 13px 12px 10px;
@@ -172,7 +174,6 @@
     #potentialDot { fill: #e78a48; }
     #totalDot { fill: #415c78; }
     .energy-time-label { margin: -2px 0 0; color: #7a8b94; font-size: .61rem; text-align: center; }
-    .energy-readout { margin: 5px 0 0; border-top: 1px solid #edf1f2; padding-top: 7px; color: #536874; font-size: .64rem; font-variant-numeric: tabular-nums; text-align: center; }
 
     .scene-footnote {
       display: flex;
@@ -315,13 +316,13 @@
       .page { width: min(620px, calc(100% - 28px)); padding-top: 36px; }
       .layout { grid-template-columns: 1fr; }
       .scene-wrap { min-height: 330px; }
-      #springScene { width: min(100%, 380px); }
+      #springScene { width: min(100%, 420px); }
     }
 
     @media (max-width: 560px) {
       .scene-wrap { grid-template-columns: 1fr; min-height: auto; gap: 4px; }
-      #springScene { grid-column: 1; grid-row: 2; width: min(100%, 340px); }
-      .energy-panel { grid-column: 1; grid-row: 1; width: min(100%, 400px); }
+      #springScene { grid-column: 1; grid-row: 2; width: min(100%, 380px); transform: translateY(-12px); }
+      .energy-panel { align-self: center; grid-column: 1; grid-row: 1; width: min(100%, 400px); margin-top: 0; }
     }
 
     @media (max-width: 420px) {
@@ -377,7 +378,7 @@
           <div class="metric"><span class="metric-label">Stretch / compression</span><span class="metric-value" id="changeReadout">0.00 <small>m</small></span></div>
         </div>
         <div class="scene-wrap">
-          <svg id="springScene" viewBox="0 0 420 440" role="img" aria-labelledby="sceneTitle sceneDescription">
+          <svg id="springScene" viewBox="0 0 420 600" role="img" aria-labelledby="sceneTitle sceneDescription">
             <title id="sceneTitle">Animated spring under a load</title>
             <desc id="sceneDescription">A vertical spring hangs from a support. Its length changes as it responds to an applied force or a hanging mass.</desc>
             <defs>
@@ -432,7 +433,6 @@
               </svg>
               <p class="energy-time-label">Time (s)</p>
             </div>
-            <p class="energy-readout" id="energyReadout">K 0.00 · U 0.00 · E 0.00 J</p>
           </section>
         </div>
         <div class="scene-footnote">
@@ -533,7 +533,6 @@
       const applyButton = document.querySelector("#applyButton");
       const pauseButton = document.querySelector("#pauseButton");
       const resetButton = document.querySelector("#resetButton");
-      const energyReadout = document.querySelector("#energyReadout");
       const energyGraphs = [
         { key: "kinetic", grid: document.querySelector("#kineticGrid"), path: document.querySelector("#kineticPath"), dot: document.querySelector("#kineticDot") },
         { key: "potential", grid: document.querySelector("#potentialGrid"), path: document.querySelector("#potentialPath"), dot: document.querySelector("#potentialDot") },
@@ -553,11 +552,14 @@
       let frameId = 0;
       let previousTime = 0;
       let settledFrames = 0;
+      let simulationAccumulator = 0;
       let elapsedTime = 0;
       let lastEnergySampleAt = 0;
       let energySamples = [];
       let energyTimeMax = 6;
       let energyAxisMax = 0.4;
+      const simulationFrameDuration = 1 / 60;
+      const simulationStep = 1 / 240;
 
       const number = (input) => Number(input.value);
       const signed = (value, digits) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(digits)}`;
@@ -593,24 +595,38 @@
         return { time: elapsedTime, kinetic, potential, total: kinetic + potential };
       }
 
-      function estimateEnergyDuration() {
+      function integrateSpringFrame(state, duration, k, force, damping, mass) {
+        let remaining = duration;
+        while (remaining > 0) {
+          const dt = Math.min(simulationStep, remaining);
+          const acceleration = (force - k * state.displacement - damping * state.velocity) / mass;
+          state.velocity += acceleration * dt;
+          state.displacement += state.velocity * dt;
+          remaining -= dt;
+        }
+      }
+
+      function predictSettlingTime() {
         const k = number(stiffness);
         const load = getLoad();
-        const initialAmplitude = Math.abs(displacement - load.force / k);
-        const naturalFrequency = Math.sqrt(k / load.movingMass);
-        if (initialAmplitude < 0.002 && initialAmplitude * naturalFrequency < 0.006) return 2;
-
         const damping = 2 * dampingRatio * Math.sqrt(k * load.movingMass);
-        const decayRate = damping / (2 * load.movingMass);
-        const dampedFrequency = Math.sqrt(Math.max(naturalFrequency ** 2 - decayRate ** 2, 0.01));
-        const thresholdRatio = Math.max(
-          initialAmplitude / 0.002,
-          (initialAmplitude * naturalFrequency) / 0.006,
-          1
-        );
-        const envelopeTime = Math.log(thresholdRatio) / decayRate;
-        const period = (2 * Math.PI) / dampedFrequency;
-        return Math.max(2, (envelopeTime + 2 * period + 0.75) * 1.25);
+        const predicted = { displacement, velocity };
+        let predictedSettledFrames = 0;
+        let predictedTime = 0;
+        const maximumFrames = 60 * 60;
+
+        for (let frame = 0; frame < maximumFrames; frame += 1) {
+          integrateSpringFrame(predicted, simulationFrameDuration, k, load.force, damping, load.movingMass);
+          predictedTime += simulationFrameDuration;
+          if (Math.abs(predicted.displacement - load.force / k) < 0.002 && Math.abs(predicted.velocity) < 0.006) {
+            predictedSettledFrames += 1;
+          } else {
+            predictedSettledFrames = 0;
+          }
+          if (predictedSettledFrames > 45) return predictedTime;
+        }
+
+        return predictedTime;
       }
 
       function getEnergyAxisMax(peak) {
@@ -625,7 +641,7 @@
         elapsedTime = 0;
         lastEnergySampleAt = 0;
         energySamples = [getEnergyValues()];
-        energyTimeMax = estimateEnergyDuration();
+        energyTimeMax = predictSettlingTime();
         energyAxisMax = getEnergyAxisMax(energySamples[0].total);
       }
 
@@ -633,14 +649,6 @@
         if (!force && elapsedTime - lastEnergySampleAt < 1 / 30) return;
         energySamples.push(getEnergyValues());
         lastEnergySampleAt = elapsedTime;
-      }
-
-      function formatEnergyValue(value) {
-        if (value === 0) return "0.00";
-        if (value >= 10) return value.toFixed(1);
-        if (value >= 1) return value.toFixed(2);
-        if (value >= 0.01) return value.toFixed(3);
-        return value.toExponential(1);
       }
 
       function formatAxisValue(value) {
@@ -694,7 +702,6 @@
           graph.dot.setAttribute("cy", latestY.toFixed(2));
         });
 
-        energyReadout.textContent = `K ${formatEnergyValue(current.kinetic)} · U ${formatEnergyValue(current.potential)} · E ${formatEnergyValue(current.total)} J`;
       }
 
       function draw() {
@@ -776,6 +783,7 @@
         velocity = 0;
         previousTime = 0;
         settledFrames = 0;
+        simulationAccumulator = 0;
         resetEnergyHistory();
         updateState(label);
         updateActionControls();
@@ -788,37 +796,38 @@
         if (!previousTime) previousTime = timestamp;
         const elapsed = Math.min((timestamp - previousTime) / 1000, 0.04);
         previousTime = timestamp;
-        elapsedTime += elapsed;
+        simulationAccumulator += elapsed;
 
         const k = number(stiffness);
         const load = getLoad();
         const force = load.force;
         const damping = 2 * dampingRatio * Math.sqrt(k * load.movingMass);
-        // Small integration steps keep the spring motion stable across frame rates.
-        let remaining = elapsed;
-        const step = 1 / 240;
-        while (remaining > 0) {
-          const dt = Math.min(step, remaining);
-          const acceleration = (force - k * displacement - damping * velocity) / load.movingMass;
-          velocity += acceleration * dt;
-          displacement += velocity * dt;
-          remaining -= dt;
+        while (simulationAccumulator + 1e-10 >= simulationFrameDuration && running) {
+          const state = { displacement, velocity };
+          integrateSpringFrame(state, simulationFrameDuration, k, force, damping, load.movingMass);
+          displacement = state.displacement;
+          velocity = state.velocity;
+          simulationAccumulator = Math.max(0, simulationAccumulator - simulationFrameDuration);
+          elapsedTime += simulationFrameDuration;
+
+          if (Math.abs(displacement - force / k) < 0.002 && Math.abs(velocity) < 0.006) settledFrames += 1;
+          else settledFrames = 0;
+
+          if (settledFrames > 45) {
+            displacement = force / k;
+            velocity = 0;
+            running = false;
+            paused = false;
+            simulationAccumulator = 0;
+            updateState("Settled");
+            updateActionControls();
+            recordEnergySample(true);
+            break;
+          }
+
+          recordEnergySample();
         }
 
-        if (Math.abs(displacement - force / k) < 0.002 && Math.abs(velocity) < 0.006) settledFrames += 1;
-        else settledFrames = 0;
-
-        if (settledFrames > 45) {
-          displacement = force / k;
-          velocity = 0;
-          running = false;
-          paused = false;
-          updateState("Settled");
-          updateActionControls();
-          recordEnergySample(true);
-        }
-
-        recordEnergySample();
         draw();
         if (running) frameId = requestAnimationFrame(animate);
       }
@@ -829,6 +838,7 @@
         velocity = 0;
         settledFrames = 0;
         previousTime = 0;
+        simulationAccumulator = 0;
         resetEnergyHistory();
         hasRun = true;
         running = true;
