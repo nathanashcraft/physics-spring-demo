@@ -128,6 +128,8 @@
     .scene-wrap {
       position: relative;
       display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(220px, .95fr);
+      gap: 12px;
       min-height: 390px;
       flex: 1;
       place-items: center;
@@ -137,7 +139,40 @@
       background-size: 20px 20px;
     }
 
-    #springScene { display: block; width: min(100%, 430px); height: auto; overflow: visible; }
+    #springScene { display: block; grid-column: 2; grid-row: 1; width: min(100%, 360px); height: auto; overflow: visible; }
+
+    .energy-panel {
+      grid-column: 1;
+      grid-row: 1;
+      width: 100%;
+      min-width: 0;
+      border: 1px solid #e2eaec;
+      border-radius: 16px;
+      padding: 13px 12px 10px;
+      background: rgba(255, 255, 255, .96);
+      box-shadow: 0 5px 16px rgba(34, 67, 79, .05);
+    }
+
+    .energy-panel h3 { margin: 0; font-size: .91rem; letter-spacing: -.01em; }
+    .energy-intro { margin: 2px 0 8px; color: var(--muted); font-size: .68rem; line-height: 1.35; }
+    .energy-plot { margin-top: 6px; }
+    .energy-plot-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .energy-plot-heading strong { font-size: .7rem; }
+    .energy-plot-heading span { color: var(--muted); font-size: .62rem; }
+    .energy-mini-chart { display: block; width: 100%; height: auto; overflow: visible; }
+    .energy-grid { fill: none; stroke: #e7edef; stroke-width: 1; }
+    .energy-axis-label { fill: #7a8b94; font-size: 9px; font-variant-numeric: tabular-nums; }
+    .energy-grid .energy-axis-label { stroke: none; }
+    .energy-path { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    .energy-dot { stroke: white; stroke-width: 1; vector-effect: non-scaling-stroke; }
+    #kineticPath { stroke: #087e83; }
+    #potentialPath { stroke: #e78a48; }
+    #totalPath { stroke: #415c78; }
+    #kineticDot { fill: #087e83; }
+    #potentialDot { fill: #e78a48; }
+    #totalDot { fill: #415c78; }
+    .energy-time-label { margin: -2px 0 0; color: #7a8b94; font-size: .61rem; text-align: center; }
+    .energy-readout { margin: 5px 0 0; border-top: 1px solid #edf1f2; padding-top: 7px; color: #536874; font-size: .64rem; font-variant-numeric: tabular-nums; text-align: center; }
 
     .scene-footnote {
       display: flex;
@@ -283,11 +318,19 @@
       #springScene { width: min(100%, 380px); }
     }
 
+    @media (max-width: 560px) {
+      .scene-wrap { grid-template-columns: 1fr; min-height: auto; gap: 4px; }
+      #springScene { grid-column: 1; grid-row: 2; width: min(100%, 340px); }
+      .energy-panel { grid-column: 1; grid-row: 1; width: min(100%, 400px); }
+    }
+
     @media (max-width: 420px) {
       .page { width: calc(100% - 20px); padding-top: 26px; }
       .card-heading { padding-right: 16px; padding-left: 16px; }
       .controls-card { padding: 20px 17px; }
-      .scene-wrap { min-height: 290px; padding-right: 4px; padding-left: 4px; }
+      .scene-wrap { grid-template-columns: 1fr; min-height: auto; gap: 4px; padding-right: 4px; padding-left: 4px; }
+      #springScene { width: min(100%, 340px); }
+      .energy-panel { width: min(100%, 400px); }
       .scene-readouts { padding-right: 16px; padding-left: 16px; }
       .scene-footnote { padding-right: 16px; padding-left: 16px; }
       .readouts { gap: 5px; }
@@ -298,7 +341,7 @@
     @media (max-width: 360px) {
       .card-heading { gap: 8px; }
       .state { padding: 5px 8px; font-size: .68rem; }
-      .scene-wrap { min-height: 260px; }
+      .scene-wrap { min-height: auto; }
       .readouts { grid-template-columns: 1fr; }
       .metric { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px; }
       .metric-value { margin-top: 0; }
@@ -358,6 +401,39 @@
             <line id="forceArrow" x1="210" x2="210" y1="0" y2="0" stroke="#e78a48" stroke-width="4" stroke-linecap="round" marker-end="url(#arrowHead)" />
             <text id="forceLabel" x="232" y="0" fill="#a85d2e" font-size="13" font-weight="700">Force</text>
           </svg>
+          <section class="energy-panel" aria-labelledby="energyTitle">
+            <h3 id="energyTitle">Energy during motion</h3>
+            <p class="energy-intro">Potential energy is measured from the loaded equilibrium. Total energy falls as damping removes motion.</p>
+
+            <div class="energy-plot">
+              <div class="energy-plot-heading"><strong>Kinetic energy</strong><span>J</span></div>
+              <svg class="energy-mini-chart" id="kineticChart" viewBox="0 0 300 82" role="img" aria-label="Kinetic energy over time, in joules">
+                <g class="energy-grid" id="kineticGrid"></g>
+                <path class="energy-path" id="kineticPath"></path>
+                <circle class="energy-dot" id="kineticDot" cx="0" cy="0" r="2.8"></circle>
+              </svg>
+            </div>
+
+            <div class="energy-plot">
+              <div class="energy-plot-heading"><strong>Potential energy</strong><span>J</span></div>
+              <svg class="energy-mini-chart" id="potentialChart" viewBox="0 0 300 82" role="img" aria-label="Potential energy over time, in joules">
+                <g class="energy-grid" id="potentialGrid"></g>
+                <path class="energy-path" id="potentialPath"></path>
+                <circle class="energy-dot" id="potentialDot" cx="0" cy="0" r="2.8"></circle>
+              </svg>
+            </div>
+
+            <div class="energy-plot">
+              <div class="energy-plot-heading"><strong>Total mechanical energy</strong><span>J</span></div>
+              <svg class="energy-mini-chart" id="totalChart" viewBox="0 0 300 82" role="img" aria-label="Total mechanical energy over time, in joules">
+                <g class="energy-grid" id="totalGrid"></g>
+                <path class="energy-path" id="totalPath"></path>
+                <circle class="energy-dot" id="totalDot" cx="0" cy="0" r="2.8"></circle>
+              </svg>
+              <p class="energy-time-label">Time (s)</p>
+            </div>
+            <p class="energy-readout" id="energyReadout">K 0.00 · U 0.00 · E 0.00 J</p>
+          </section>
         </div>
         <div class="scene-footnote">
           <svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.6"/><path d="M10 9v5m0-8h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -457,6 +533,12 @@
       const applyButton = document.querySelector("#applyButton");
       const pauseButton = document.querySelector("#pauseButton");
       const resetButton = document.querySelector("#resetButton");
+      const energyReadout = document.querySelector("#energyReadout");
+      const energyGraphs = [
+        { key: "kinetic", grid: document.querySelector("#kineticGrid"), path: document.querySelector("#kineticPath"), dot: document.querySelector("#kineticDot") },
+        { key: "potential", grid: document.querySelector("#potentialGrid"), path: document.querySelector("#potentialPath"), dot: document.querySelector("#potentialDot") },
+        { key: "total", grid: document.querySelector("#totalGrid"), path: document.querySelector("#totalPath"), dot: document.querySelector("#totalDot") }
+      ];
 
       const forceModeMass = 0.45;
       const gravity = 9.81;
@@ -471,6 +553,11 @@
       let frameId = 0;
       let previousTime = 0;
       let settledFrames = 0;
+      let elapsedTime = 0;
+      let lastEnergySampleAt = 0;
+      let energySamples = [];
+      let energyTimeMax = 6;
+      let energyAxisMax = 0.4;
 
       const number = (input) => Number(input.value);
       const signed = (value, digits) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(digits)}`;
@@ -494,6 +581,120 @@
         applyButton.textContent = running ? "In motion" : paused ? "Paused" : hasRun ? "Apply again" : "Apply and release";
         pauseButton.disabled = !running && !paused;
         pauseButton.textContent = paused ? "Resume" : "Pause";
+      }
+
+      function getEnergyValues() {
+        const k = number(stiffness);
+        const load = getLoad();
+        const equilibrium = load.force / k;
+        const oscillationDisplacement = displacement - equilibrium;
+        const kinetic = 0.5 * load.movingMass * velocity ** 2;
+        const potential = 0.5 * k * oscillationDisplacement ** 2;
+        return { time: elapsedTime, kinetic, potential, total: kinetic + potential };
+      }
+
+      function estimateEnergyDuration() {
+        const k = number(stiffness);
+        const load = getLoad();
+        const initialAmplitude = Math.abs(displacement - load.force / k);
+        const naturalFrequency = Math.sqrt(k / load.movingMass);
+        if (initialAmplitude < 0.002 && initialAmplitude * naturalFrequency < 0.006) return 2;
+
+        const damping = 2 * dampingRatio * Math.sqrt(k * load.movingMass);
+        const decayRate = damping / (2 * load.movingMass);
+        const dampedFrequency = Math.sqrt(Math.max(naturalFrequency ** 2 - decayRate ** 2, 0.01));
+        const thresholdRatio = Math.max(
+          initialAmplitude / 0.002,
+          (initialAmplitude * naturalFrequency) / 0.006,
+          1
+        );
+        const envelopeTime = Math.log(thresholdRatio) / decayRate;
+        const period = (2 * Math.PI) / dampedFrequency;
+        return Math.max(2, (envelopeTime + 2 * period + 0.75) * 1.25);
+      }
+
+      function getEnergyAxisMax(peak) {
+        const roughStep = Math.max(peak * 1.1, 0.4) / 4;
+        const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+        const fraction = roughStep / magnitude;
+        const stepFactor = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
+        return stepFactor * magnitude * 4;
+      }
+
+      function resetEnergyHistory() {
+        elapsedTime = 0;
+        lastEnergySampleAt = 0;
+        energySamples = [getEnergyValues()];
+        energyTimeMax = estimateEnergyDuration();
+        energyAxisMax = getEnergyAxisMax(energySamples[0].total);
+      }
+
+      function recordEnergySample(force = false) {
+        if (!force && elapsedTime - lastEnergySampleAt < 1 / 30) return;
+        energySamples.push(getEnergyValues());
+        lastEnergySampleAt = elapsedTime;
+      }
+
+      function formatEnergyValue(value) {
+        if (value === 0) return "0.00";
+        if (value >= 10) return value.toFixed(1);
+        if (value >= 1) return value.toFixed(2);
+        if (value >= 0.01) return value.toFixed(3);
+        return value.toExponential(1);
+      }
+
+      function formatAxisValue(value) {
+        if (value === 0) return "0";
+        if (value >= 10) return value.toFixed(0);
+        if (value >= 1) return value.toFixed(1);
+        if (value >= 0.1) return value.toFixed(2);
+        if (value >= 0.01) return value.toFixed(3);
+        return value.toExponential(1);
+      }
+
+      function drawEnergyGraphs() {
+        const chart = { width: 300, height: 82, left: 38, right: 6, top: 5, bottom: 17 };
+        const plotWidth = chart.width - chart.left - chart.right;
+        const plotHeight = chart.height - chart.top - chart.bottom;
+        const current = getEnergyValues();
+        const samples = energySamples.slice();
+        const lastSample = samples[samples.length - 1];
+        if (!lastSample || lastSample.time < current.time) samples.push(current);
+        const yStep = energyAxisMax / 4;
+
+        energyGraphs.forEach((graph) => {
+          let gridMarkup = "";
+          for (let index = 0; index <= 4; index += 1) {
+            const yValue = yStep * index;
+            const y = chart.top + plotHeight - (yValue / energyAxisMax) * plotHeight;
+            gridMarkup += `<line x1="${chart.left}" y1="${y.toFixed(2)}" x2="${(chart.left + plotWidth).toFixed(2)}" y2="${y.toFixed(2)}" />`;
+            gridMarkup += `<text class="energy-axis-label" x="${chart.left - 5}" y="${(y + 3).toFixed(2)}" text-anchor="end">${formatAxisValue(yValue)}</text>`;
+          }
+
+          for (let index = 0; index <= 3; index += 1) {
+            const fractionX = index / 3;
+            const x = chart.left + fractionX * plotWidth;
+            const time = energyTimeMax * fractionX;
+            gridMarkup += `<line x1="${x.toFixed(2)}" y1="${chart.top}" x2="${x.toFixed(2)}" y2="${(chart.top + plotHeight).toFixed(2)}" />`;
+            if (graph.key === "total") {
+              gridMarkup += `<text class="energy-axis-label" x="${x.toFixed(2)}" y="${chart.height - 2}" text-anchor="middle">${time.toFixed(energyTimeMax < 10 ? 1 : 0)}</text>`;
+            }
+          }
+
+          graph.grid.innerHTML = gridMarkup;
+          const pathData = samples.map((sample, index) => {
+            const x = chart.left + (sample.time / energyTimeMax) * plotWidth;
+            const y = chart.top + plotHeight - (sample[graph.key] / energyAxisMax) * plotHeight;
+            return `${index === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`;
+          }).join(" ");
+          graph.path.setAttribute("d", pathData);
+          const latestX = chart.left + (current.time / energyTimeMax) * plotWidth;
+          const latestY = chart.top + plotHeight - (current[graph.key] / energyAxisMax) * plotHeight;
+          graph.dot.setAttribute("cx", latestX.toFixed(2));
+          graph.dot.setAttribute("cy", latestY.toFixed(2));
+        });
+
+        energyReadout.textContent = `K ${formatEnergyValue(current.kinetic)} · U ${formatEnergyValue(current.potential)} · E ${formatEnergyValue(current.total)} J`;
       }
 
       function draw() {
@@ -552,6 +753,7 @@
         loadReadout.innerHTML = `${isMassMode ? force.toFixed(1) : signed(force, 1)} <small>N</small>`;
         lengthReadout.innerHTML = `${currentLength.toFixed(2)} <small>m</small>`;
         changeReadout.innerHTML = `${signed(displacement, 2)} <small>m</small>`;
+        drawEnergyGraphs();
 
         if (Math.abs(displacement) < 0.005) {
           motionHint.textContent = isMassMode
@@ -574,6 +776,7 @@
         velocity = 0;
         previousTime = 0;
         settledFrames = 0;
+        resetEnergyHistory();
         updateState(label);
         updateActionControls();
         draw();
@@ -585,6 +788,7 @@
         if (!previousTime) previousTime = timestamp;
         const elapsed = Math.min((timestamp - previousTime) / 1000, 0.04);
         previousTime = timestamp;
+        elapsedTime += elapsed;
 
         const k = number(stiffness);
         const load = getLoad();
@@ -611,8 +815,10 @@
           paused = false;
           updateState("Settled");
           updateActionControls();
+          recordEnergySample(true);
         }
 
+        recordEnergySample();
         draw();
         if (running) frameId = requestAnimationFrame(animate);
       }
@@ -623,6 +829,7 @@
         velocity = 0;
         settledFrames = 0;
         previousTime = 0;
+        resetEnergyHistory();
         hasRun = true;
         running = true;
         paused = false;
@@ -670,6 +877,7 @@
       applyButton.addEventListener("click", applyAndRelease);
       pauseButton.addEventListener("click", pauseOrResume);
       resetButton.addEventListener("click", () => stopAtRest("At rest"));
+      resetEnergyHistory();
       updateActionControls();
       draw();
     })();
